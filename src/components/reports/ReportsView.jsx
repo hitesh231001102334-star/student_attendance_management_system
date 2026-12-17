@@ -17,6 +17,7 @@ import {
   Paper,
   Select,
   Slider,
+  Snackbar,
   Stack,
   Tab,
   Table,
@@ -39,6 +40,7 @@ import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined'
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined'
 import FilterAltOffOutlinedIcon from '@mui/icons-material/FilterAltOffOutlined'
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined'
+import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
 import { ATTENDANCE_STATUS_LIST, SEMESTERS } from '../../constants/attendance'
 import {
   deleteAttendanceRecord,
@@ -62,8 +64,10 @@ import {
   selectSubjectAttendanceSummaries,
   selectSubjects,
 } from '../../store/selectors/attendanceSelectors'
+import { downloadCsvFile } from '../../utils/csvExport'
 import SummaryStatCard from '../common/SummaryStatCard'
 import StatusChip from '../common/StatusChip'
+import AttendanceCharts from './AttendanceCharts'
 
 export default function ReportsView() {
   const dispatch = useDispatch()
@@ -80,6 +84,179 @@ export default function ReportsView() {
   const monthlyRows = useSelector(selectMonthlyReportRows)
 
   const [summaryTab, setSummaryTab] = useState('student')
+  const [exportNotice, setExportNotice] = useState('')
+
+  const handleExportSummaryCsv = () => {
+    if (summaryTab === 'student') {
+      const headers = [
+        { key: 'studentId', label: 'Student ID' },
+        { key: 'name', label: 'Student Name' },
+        { key: 'department', label: 'Department' },
+        { key: 'semester', label: 'Semester' },
+        { key: 'section', label: 'Section' },
+        { key: 'present', label: 'Present (P)' },
+        { key: 'absent', label: 'Absent (A)' },
+        { key: 'late', label: 'Late (L)' },
+        { key: 'internship', label: 'Internship (PL)' },
+        { key: 'official', label: 'Official (E)' },
+        { key: 'total', label: 'Total Sessions' },
+        { key: 'percentage', label: 'Attendance %' },
+      ]
+      const rows = studentSummaries.map((row) => ({
+        studentId: row.student.id,
+        name: row.student.name,
+        department: row.student.department,
+        semester: row.student.semester,
+        section: row.student.section,
+        present: row.present,
+        absent: row.absent,
+        late: row.late,
+        internship: row.internship,
+        official: row.official,
+        total: row.total,
+        percentage: `${row.percentage}%`,
+      }))
+      downloadCsvFile('student-attendance-summary.csv', headers, rows)
+      setExportNotice(`Exported ${rows.length} student summaries to CSV.`)
+      return
+    }
+
+    if (summaryTab === 'subject') {
+      const headers = [
+        { key: 'code', label: 'Subject Code' },
+        { key: 'name', label: 'Subject Name' },
+        { key: 'department', label: 'Department' },
+        { key: 'semester', label: 'Semester' },
+        { key: 'sessions', label: 'Sessions Held' },
+        { key: 'present', label: 'Present (P)' },
+        { key: 'absent', label: 'Absent (A)' },
+        { key: 'late', label: 'Late (L)' },
+        { key: 'internship', label: 'Internship (PL)' },
+        { key: 'official', label: 'Official (E)' },
+        { key: 'percentage', label: 'Attendance %' },
+      ]
+      const rows = subjectSummaries.map((row) => ({
+        code: row.subject.code,
+        name: row.subject.name,
+        department: row.subject.department,
+        semester: row.subject.semester,
+        sessions: row.uniqueDates,
+        present: row.present,
+        absent: row.absent,
+        late: row.late,
+        internship: row.internship,
+        official: row.official,
+        percentage: `${row.percentage}%`,
+      }))
+      downloadCsvFile('subject-attendance-summary.csv', headers, rows)
+      setExportNotice(`Exported ${rows.length} subject summaries to CSV.`)
+      return
+    }
+
+    const headers = [
+      { key: 'date', label: 'Date' },
+      { key: 'subjectsCovered', label: 'Subjects Covered' },
+      { key: 'total', label: 'Total Entries' },
+      { key: 'present', label: 'Present (P)' },
+      { key: 'absent', label: 'Absent (A)' },
+      { key: 'late', label: 'Late (L)' },
+      { key: 'internship', label: 'Internship (PL)' },
+      { key: 'official', label: 'Official (E)' },
+      { key: 'percentage', label: 'Daily Rate %' },
+    ]
+    const rows = dateSummaries.map((row) => ({
+      date: row.date,
+      subjectsCovered: row.subjectsCovered,
+      total: row.total,
+      present: row.present,
+      absent: row.absent,
+      late: row.late,
+      internship: row.internship,
+      official: row.official,
+      percentage: `${row.percentage}%`,
+    }))
+    downloadCsvFile('date-attendance-summary.csv', headers, rows)
+    setExportNotice(`Exported ${rows.length} date summaries to CSV.`)
+  }
+
+  const handleExportReportCsv = () => {
+    if (filters.reportMode === 'daily') {
+      const headers = [
+        { key: 'date', label: 'Date' },
+        { key: 'subjectId', label: 'Subject Code' },
+        { key: 'subjectName', label: 'Subject Name' },
+        { key: 'department', label: 'Department' },
+        { key: 'semester', label: 'Semester' },
+        { key: 'total', label: 'Marked' },
+        { key: 'present', label: 'Present (P)' },
+        { key: 'absent', label: 'Absent (A)' },
+        { key: 'late', label: 'Late (L)' },
+        { key: 'internship', label: 'Internship (PL)' },
+        { key: 'official', label: 'Official (E)' },
+        { key: 'percentage', label: 'Rate %' },
+      ]
+      const rows = dailyRows.map((row) => ({
+        ...row,
+        percentage: `${row.percentage}%`,
+      }))
+      downloadCsvFile(
+        `daily-attendance-report-${filters.reportStartDate || 'all'}-to-${filters.reportEndDate || 'all'}.csv`,
+        headers,
+        rows,
+      )
+      setExportNotice(`Exported ${rows.length} daily report rows to CSV.`)
+      return
+    }
+
+    const headers = [
+      { key: 'month', label: 'Month' },
+      { key: 'studentId', label: 'Student ID' },
+      { key: 'studentName', label: 'Student Name' },
+      { key: 'department', label: 'Department' },
+      { key: 'semester', label: 'Semester' },
+      { key: 'section', label: 'Section' },
+      { key: 'total', label: 'Classes' },
+      { key: 'present', label: 'Present (P)' },
+      { key: 'absent', label: 'Absent (A)' },
+      { key: 'late', label: 'Late (L)' },
+      { key: 'internship', label: 'Internship (PL)' },
+      { key: 'official', label: 'Official (E)' },
+      { key: 'percentage', label: 'Monthly %' },
+    ]
+    const rows = monthlyRows.map((row) => ({
+      ...row,
+      percentage: `${row.percentage}%`,
+    }))
+    downloadCsvFile(
+      `monthly-attendance-report-${filters.reportMonth || 'all'}.csv`,
+      headers,
+      rows,
+    )
+    setExportNotice(`Exported ${rows.length} monthly report rows to CSV.`)
+  }
+
+  const handleExportEntriesCsv = () => {
+    const headers = [
+      { key: 'date', label: 'Date' },
+      { key: 'studentId', label: 'Student ID' },
+      { key: 'studentName', label: 'Student Name' },
+      { key: 'subjectId', label: 'Subject Code' },
+      { key: 'subjectName', label: 'Subject Name' },
+      { key: 'status', label: 'Status' },
+      { key: 'remarks', label: 'Remarks' },
+    ]
+    const rows = filteredRecords.map((record) => ({
+      date: record.date,
+      studentId: record.studentId,
+      studentName: record.student?.name || record.studentId,
+      subjectId: record.subjectId,
+      subjectName: record.subject?.name || '',
+      status: record.status,
+      remarks: record.remarks || '',
+    }))
+    downloadCsvFile('attendance-entries-report.csv', headers, rows)
+    setExportNotice(`Exported ${rows.length} detailed attendance entries to CSV.`)
+  }
 
   return (
     <Stack spacing={3}>
@@ -121,6 +298,13 @@ export default function ReportsView() {
           />
         </Grid>
       </Grid>
+
+      <AttendanceCharts
+        studentSummaries={studentSummaries}
+        subjectSummaries={subjectSummaries}
+        overallStats={overall}
+        threshold={filters.lowAttendanceThreshold}
+      />
 
       <Card>
         <CardContent sx={{ p: 2.5 }}>
@@ -229,23 +413,33 @@ export default function ReportsView() {
       </Card>
 
       <Paper>
-        <Box sx={{ px: 2.5, pt: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+        <Box sx={{ px: 2.5, pt: 2, pb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
           <Box>
             <Typography variant="h6">Attendance Summaries</Typography>
             <Typography variant="caption" color="text.secondary">
               Memoized breakdowns grouped by student, subject, and session date.
             </Typography>
           </Box>
-          <Tabs
-            value={summaryTab}
-            onChange={(_, val) => setSummaryTab(val)}
-            textColor="primary"
-            indicatorColor="primary"
-          >
-            <Tab value="student" label="By Student" />
-            <Tab value="subject" label="By Subject" />
-            <Tab value="date" label="By Date" />
-          </Tabs>
+          <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+            <Tabs
+              value={summaryTab}
+              onChange={(_, val) => setSummaryTab(val)}
+              textColor="primary"
+              indicatorColor="primary"
+            >
+              <Tab value="student" label="By Student" />
+              <Tab value="subject" label="By Subject" />
+              <Tab value="date" label="By Date" />
+            </Tabs>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<DownloadOutlinedIcon />}
+              onClick={handleExportSummaryCsv}
+            >
+              Export CSV
+            </Button>
+          </Stack>
         </Box>
         <Divider />
 
@@ -408,7 +602,7 @@ export default function ReportsView() {
                 Filter attendance reports by student, subject, semester, and date range.
               </Typography>
             </Box>
-            <Stack direction="row" spacing={1.5} alignItems="center">
+            <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
               <ToggleButtonGroup
                 size="small"
                 exclusive
@@ -422,6 +616,15 @@ export default function ReportsView() {
                 <ToggleButton value="daily">Daily Report</ToggleButton>
                 <ToggleButton value="monthly">Monthly Report</ToggleButton>
               </ToggleButtonGroup>
+              <Button
+                size="small"
+                variant="contained"
+                startIcon={<DownloadOutlinedIcon />}
+                onClick={handleExportReportCsv}
+                disabled={filters.reportMode === 'daily' ? dailyRows.length === 0 : monthlyRows.length === 0}
+              >
+                Export Report CSV
+              </Button>
               <Button
                 size="small"
                 startIcon={<FilterAltOffOutlinedIcon />}
@@ -652,9 +855,27 @@ export default function ReportsView() {
             </TableContainer>
           )}
 
-          <Typography variant="subtitle2" sx={{ mb: 1 }}>
-            Filtered Attendance Entries ({filteredRecords.length}) — Inline Edit Enabled
-          </Typography>
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+            sx={{ mb: 1 }}
+            flexWrap="wrap"
+            gap={1}
+          >
+            <Typography variant="subtitle2">
+              Filtered Attendance Entries ({filteredRecords.length}) — Inline Edit Enabled
+            </Typography>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<DownloadOutlinedIcon />}
+              onClick={handleExportEntriesCsv}
+              disabled={filteredRecords.length === 0}
+            >
+              Export Entries CSV
+            </Button>
+          </Stack>
           <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 340 }}>
             <Table size="small" stickyHeader>
               <TableHead>
@@ -740,6 +961,21 @@ export default function ReportsView() {
           </TableContainer>
         </CardContent>
       </Card>
+
+      <Snackbar
+        open={Boolean(exportNotice)}
+        autoHideDuration={3000}
+        onClose={() => setExportNotice('')}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert
+          severity="success"
+          variant="filled"
+          onClose={() => setExportNotice('')}
+        >
+          {exportNotice}
+        </Alert>
+      </Snackbar>
     </Stack>
   )
 }
